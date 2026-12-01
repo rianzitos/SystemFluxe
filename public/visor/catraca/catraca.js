@@ -6,7 +6,8 @@
    Duas fontes, o mesmo desenho:
    - Demonstração: os botões do rodapé simulam um cartão (mesmos tempos do firmware).
    - ESP32 no USB: o firmware (iot/esp32_catraca) escreve "VISOR {json}" no Serial a cada tela:
-       {"tela":"espera"} · {"tela":"sem_wifi"} · {"tela":"conectando"} · {"tela":"lendo"}
+       {"tela":"espera"} · {"tela":"conectando"} · {"tela":"lendo"}
+       {"tela":"sem_wifi","rede":"Nome da rede","motivo":201,"sinal":-82}   (motivo: código WIFI_REASON do ESP32)
        {"tela":"liberado","nome":"Maria","cargo":"Operadora de Produção","direcao":"entrada"|"saida"}
        {"tela":"negado","motivo":"cartao_desconhecido"|"inativo"|"sem_wifi"|"sem_resposta","mensagem":"...","codigo":401}
        {"tela":"configurar","problema":"token"} · {"tela":"configurar","problema":"site","codigo":401}
@@ -38,6 +39,28 @@
     };
 
     // O site recusou o pedido da catraca: diz o motivo pelo código HTTP (o mesmo que o Serial explica).
+    // Por que a catraca não conecta no Wi-Fi: o código que o próprio ESP32 informa (firmware antigo não manda).
+    function semWifi(rede, motivo, sinal) {
+        const nome = rede ? '"' + rede + '"' : 'configurada';
+        const fraco = typeof sinal === 'number' && sinal < -80
+            ? ' O sinal estava fraco (' + sinal + ' dBm): aproxime a catraca do roteador.' : '';
+        if ([201, 210, 211, 212].includes(motivo)) {
+            return ['Rede ' + nome + ' não encontrada', 'Ela está desligada, longe ou só em 5 GHz (a ESP32 só enxerga 2,4 GHz). '
+                + 'No roteador do celular, deixe a tela do roteador aberta e ligue "Maximizar compatibilidade". '
+                + 'Confira também o nome em WIFI_SSID, no segredos.h.'];
+        }
+        if ([2, 15, 23, 202, 204].includes(motivo)) {
+            return ['A rede ' + nome + ' recusou a senha', 'Confira WIFI_SENHA no segredos.h (maiúsculas e minúsculas contam) e grave de novo.' + fraco];
+        }
+        if (motivo === 200) {
+            return ['O sinal da rede ' + nome + ' sumiu', 'A catraca ficou longe do roteador, ou ele desligou. Ela reconecta sozinha quando o sinal voltar.' + fraco];
+        }
+        if (motivo === 203) {
+            return ['A rede ' + nome + ' recusou a catraca', 'O roteador pode ter chegado ao limite de aparelhos. Desconecte outro aparelho dele.'];
+        }
+        return ['Sem Wi-Fi', 'A catraca está reconectando' + (rede ? ' à rede ' + nome : '') + '. Aguarde um instante.' + fraco];
+    }
+
     function semResposta(codigo, mensagem) {
         if (typeof codigo !== 'number') return NEGADOS.sem_resposta;   // firmware antigo
         if (codigo === 401) return ['O site recusou o token da catraca', 'Esse token não existe no site de URL_SERVIDOR. Nesse mesmo site, em Configurações → Integrações, crie a catraca (ou clique em "Novo token" nela), copie o token da caixa amarela, cole em TOKEN_DISPOSITIVO no segredos.h e grave de novo.'];
@@ -102,9 +125,11 @@
             case 'espera':
                 telaSimples('estado-espera', 'espera', 'cartao', 'Aproxime o cartão', 'Encoste o cartão ou a tag no leitor');
                 break;
-            case 'sem_wifi':
-                telaSimples('estado-aviso', 'sem_wifi', 'wifi-off', 'Sem Wi-Fi', 'A catraca está reconectando. Aguarde um instante.');
+            case 'sem_wifi': {
+                const t = semWifi(d.rede, d.motivo, d.sinal);
+                telaSimples('estado-aviso', 'sem_wifi:' + t[0] + t[1], 'wifi-off', t[0], t[1]);
                 break;
+            }
             case 'conectando':
                 telaSimples('estado-info', 'conectando', 'wifi', 'Conectando ao Wi-Fi...', 'A catraca está ligando.');
                 break;

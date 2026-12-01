@@ -50,7 +50,8 @@ const int ANGULO_ABERTA  = 90;
 const unsigned long TEMPO_ABERTA_MS = 4000;   // tempo para a pessoa passar
 const unsigned long TELA_NEGADO_MS  = 3000;   // quanto tempo o motivo da negação fica no visor
 const unsigned long PING_MS         = 60000;  // "estou vivo": é o que mostra Online em Integrações
-const unsigned long WIFI_RETRY_MS   = 10000;  // nova tentativa de conectar ao Wi-Fi
+const unsigned long WIFI_RETRY_MS   = 15000;  // nova tentativa de conectar ao Wi-Fi (uma conexão leva até ~10 s)
+const unsigned long WIFI_REINICIAR_MS = 60000; // sem Wi-Fi por 1 minuto: reinicia a ESP32 e começa o Wi-Fi do zero
 const unsigned long VISOR_REPETE_MS = 3000;   // repete a tela de espera (para o visor aberto depois)
 
 // ================================ TIPOS ================================
@@ -78,6 +79,14 @@ unsigned long voltarParaEsperaEm = 0;   // != 0: o visor mostra uma negação e 
 int wifiNoVisor = -1;                   // Wi-Fi mostrado na tela de espera (1, 0 ou -1 = nenhum ainda)
 int codigoSite = 0;                     // último código HTTP do site (0 = ainda não falou com ele)
 int siteNoVisor = -1;                   // codigoSite mostrado na tela de espera
+unsigned long semWifiDesde = 0;         // quando a catraca ficou sem Wi-Fi (0 = conectada)
+volatile int motivoWifi = 0;            // por que o Wi-Fi caiu ou não conectou (código WIFI_REASON_* do ESP32)
+int motivoNoVisor = -1;                 // motivoWifi mostrado no visor
+int sinalWifi = 0;                      // força do sinal (dBm) da última vez que estava conectada
+
+const char* nomeRede() {
+  return MODO_SIMULADOR ? "Wokwi-GUEST" : WIFI_SSID;
+}
 
 // Token com cara de token: 64 letras/números hexadecimais (não o texto de exemplo, nem com espaço).
 bool tokenPreenchido() {
@@ -133,9 +142,13 @@ void visorEspera() {
   wifiNoVisor = conectado ? 1 : 0;
   siteNoVisor = codigoSite;
   voltarParaEsperaEm = 0;
+  motivoNoVisor = motivoWifi;
   JsonDocument doc;
   if (!conectado) {
     doc["tela"] = "sem_wifi";
+    doc["rede"] = nomeRede();
+    if (motivoWifi) doc["motivo"] = motivoWifi;
+    if (sinalWifi) doc["sinal"] = sinalWifi;
   } else if (!tokenPreenchido()) {
     doc["tela"] = "configurar";
     doc["problema"] = "token";
@@ -146,6 +159,7 @@ void visorEspera() {
   } else {
     doc["tela"] = "espera";
   }
+  if (conectado) sinalWifi = WiFi.RSSI();
   enviarVisor(doc);
 }
 
@@ -176,34 +190,83 @@ void atualizarVisor() {
     return;
   }
   int conectado = WiFi.status() == WL_CONNECTED ? 1 : 0;
-  if (conectado != wifiNoVisor || codigoSite != siteNoVisor || millis() - ultimoVisor >= VISOR_REPETE_MS) visorEspera();
+  if (conectado != wifiNoVisor || codigoSite != siteNoVisor || motivoWifi != motivoNoVisor
+      || millis() - ultimoVisor >= VISOR_REPETE_MS) {
+    visorEspera();
+  }
 }
 
 // ================================ WI-FI ================================
+// O motivo que o próprio ESP32 dá quando o Wi-Fi cai ou não conecta, em português (o visor explica igual).
+const char* textoMotivoWifi(int motivo) {
+  switch (motivo) {
+    case 0:
+      return "ainda sem motivo informado";
+    case 201: case 210: case 211: case 212:
+      return "a rede nao foi encontrada (desligada, longe, nome errado ou so em 5 GHz)";
+    case 2: case 15: case 23: case 202: case 204:
+      return "a rede recusou a senha (confira WIFI_SENHA) ou o sinal esta fraco";
+    case 200:
+      return "o sinal da rede sumiu (longe do roteador, ou ele desligou)";
+    case 203:
+      return "a rede recusou a catraca (limite de aparelhos no roteador?)";
+    default:
+      return "a conexao com a rede falhou";
+  }
+}
+
 void iniciarWifi() {
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);   // sem a "economia" do Wi-Fi, que derruba a conexão com alguns roteadores (e o do celular)
   if (MODO_SIMULADOR) WiFi.begin("Wokwi-GUEST", "", 6);   // canal 6 acelera a conexão no Wokwi
   else WiFi.begin(WIFI_SSID, WIFI_SENHA);
   ultimaTentativaWifi = millis();
 }
 
 void conectarWifi() {
+  WiFi.persistent(false);      // não grava a senha na flash a cada tentativa
+  WiFi.setAutoReconnect(true);
+  // Guarda por que a rede caiu ou recusou. O 8 é a própria catraca desconectando para tentar de novo.
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    int motivo = info.wifi_sta_disconnected.reason;
+    if (motivo != 8) motivoWifi = motivo;
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+
   visorSimples("conectando");
-  Serial.print("Conectando ao Wi-Fi");
+  Serial.printf("Conectando ao Wi-Fi \"%s\"", nomeRede());
   iniciarWifi();
   unsigned long inicio = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - inicio < 15000) {
     delay(250);
     Serial.print(".");
   }
-  if (WiFi.status() == WL_CONNECTED) Serial.printf(" conectado (IP %s)\n", WiFi.localIP().toString().c_str());
-  else Serial.println(" falhou. Confira WIFI_SSID e WIFI_SENHA; a catraca tenta de novo sozinha.");
+  if (WiFi.status() == WL_CONNECTED) {
+    sinalWifi = WiFi.RSSI();
+    Serial.printf(" conectado (IP %s, sinal %d dBm)\n", WiFi.localIP().toString().c_str(), sinalWifi);
+    if (sinalWifi < -80) Serial.println("Sinal fraco: aproxime a catraca do roteador para o Wi-Fi nao cair.");
+  } else {
+    Serial.printf(" falhou: %s. A catraca tenta de novo sozinha.\n", textoMotivoWifi(motivoWifi));
+  }
 }
 
-// Se a rede cair, tenta voltar sem travar a leitura dos cartões.
+// Se a rede cair, tenta voltar sem travar a leitura dos cartões. Se em 1 minuto não voltar, reinicia a
+// ESP32: depois de uma queda, o Wi-Fi dela às vezes fica "preso" tentando e só volta começando do zero.
 void manterWifi() {
-  if (WiFi.status() == WL_CONNECTED || millis() - ultimaTentativaWifi < WIFI_RETRY_MS) return;
-  Serial.println("Wi-Fi fora do ar, reconectando...");
+  unsigned long agora = millis();
+  if (WiFi.status() == WL_CONNECTED) {
+    semWifiDesde = 0;
+    motivoWifi = 0;
+    return;
+  }
+  if (!semWifiDesde) semWifiDesde = agora;
+  if (agora - semWifiDesde >= WIFI_REINICIAR_MS) {
+    Serial.printf("Sem Wi-Fi ha 1 minuto (%s). Reiniciando a ESP32 para comecar o Wi-Fi do zero...\n",
+                  textoMotivoWifi(motivoWifi));
+    Serial.flush();
+    ESP.restart();
+  }
+  if (agora - ultimaTentativaWifi < WIFI_RETRY_MS) return;
+  Serial.printf("Wi-Fi \"%s\" fora do ar: %s. Tentando de novo...\n", nomeRede(), textoMotivoWifi(motivoWifi));
   WiFi.disconnect();
   iniciarWifi();
 }
@@ -327,7 +390,7 @@ const char* motivoDoReinicio() {
   switch (esp_reset_reason()) {
     case ESP_RST_POWERON:  return "ligou (energia, USB ou botao EN)";
     case ESP_RST_EXT:      return "botao EN";
-    case ESP_RST_SW:       return "reinicio pelo programa";
+    case ESP_RST_SW:       return "reinicio pelo programa (ex.: 1 minuto sem Wi-Fi)";
     case ESP_RST_PANIC:    return "TRAVOU com erro no programa";
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
@@ -360,7 +423,7 @@ void setup() {
 
   pinMode(LED_VERMELHO, OUTPUT);
   pinMode(LED_VERDE, OUTPUT);
-  testarLeds();
+  if (esp_reset_reason() != ESP_RST_SW) testarLeds();   // no reinício por falta de Wi-Fi, o verde não pisca
 
   catraca.setPeriodHertz(50);
   catraca.attach(SERVO_PIN, 500, 2400);

@@ -174,6 +174,16 @@ A catraca não tem mais o visor LCD: quem mostra o resultado é a página do vis
 
 O UID do cartão nunca vai para o visor (ele aparece só no Monitor Serial, para cadastrar cartões).
 
+**Sem Wi-Fi.** A catraca tenta a rede de novo a cada 15 s e, se ficar 1 minuto sem Wi-Fi, reinicia sozinha (depois de
+uma queda, o Wi-Fi do ESP32 às vezes só volta começando do zero). O visor mostra o motivo que o próprio ESP32 informa:
+
+| O visor diz | O que fazer |
+|---|---|
+| Rede "X" não encontrada | A rede está desligada, longe, com outro nome ou só em 5 GHz (a ESP32 só enxerga 2,4 GHz). No roteador do celular: tela do roteador aberta, "Maximizar compatibilidade" ligado e o celular desbloqueado. Confira o `WIFI_SSID` no `segredos.h`. |
+| A rede "X" recusou a senha | Confira o `WIFI_SENHA` no `segredos.h` (maiúsculas e minúsculas contam) e grave de novo. |
+| O sinal da rede "X" sumiu | A catraca ficou longe do roteador ou ele desligou. Aproxime: ela volta sozinha. |
+| A rede "X" recusou a catraca | O roteador chegou ao limite de aparelhos: desconecte outro. |
+
 ## Visor no navegador
 
 Duas páginas fazem o papel do visor, uma para cada aparelho, com o visual do SICAPDA (a catraca não tem mais
