@@ -38,5 +38,11 @@ RewriteRule ^ index.php [L]
     Header set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
+# Legendas do vídeo da /sicapda (public/video/*.vtt): alguns Apache antigos não conhecem a extensão e,
+# sem o tipo text/vtt (e com o "nosniff" acima), o navegador pode ignorar as legendas.
+<IfModule mod_mime.c>
+    AddType text/vtt .vtt
+</IfModule>
+
 # Bloqueia listagem de diretórios caso o servidor tenha Options +Indexes
 Options -Indexes

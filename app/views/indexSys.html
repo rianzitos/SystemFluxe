@@ -1285,8 +1285,8 @@ $h = fn($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
         <div class="modalVideoCaixa">
             <div class="modalVideoTopo">
                 <div>
-                    <p class="modalVideoRotulo"><i class="bi bi-play-circle-fill" aria-hidden="true"></i> Vídeo · 30
-                        segundos</p>
+                    <p class="modalVideoRotulo"><i class="bi bi-play-circle-fill" aria-hidden="true"></i> Vídeo narrado ·
+                        2 minutos</p>
                     <h2 id="modalVideoTitulo">Como o SICAPDA funciona</h2>
                 </div>
                 <button class="modalVideoFechar" type="button" data-fechar-video aria-label="Fechar vídeo">
@@ -1300,6 +1300,9 @@ $h = fn($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
                     <source
                         src="/video/sicapda-como-funciona.mp4?v=<?= (int) @filemtime(__DIR__ . '/../../public/video/sicapda-como-funciona.mp4') ?>"
                         type="video/mp4">
+                    <!-- Legendas da narração (desligadas por padrão; a pessoa liga nos controles do vídeo) -->
+                    <track kind="captions" srclang="pt-BR" label="Português"
+                        src="/video/sicapda-como-funciona.vtt?v=<?= (int) @filemtime(__DIR__ . '/../../public/video/sicapda-como-funciona.vtt') ?>">
                     Seu navegador não consegue reproduzir este vídeo. <a href="/login">Acesse o sistema</a> para ver
                     como ele funciona.
                 </video>
@@ -1309,33 +1312,37 @@ $h = fn($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
                 </div>
             </div>
 
-            <p class="modalVideoDescricao" id="modalVideoDescricao">Vídeo com trilha musical e efeitos sonoros, sem
-                fala; os textos aparecem na própria imagem. Mostra o login, o
-                painel geral com acessos e previsão de refeições, a análise mensal, as pessoas presentes, o assistente
-                que responde com
-                previsões, os relatórios com exportação em CSV, as configurações com tema claro e escuro e o aplicativo
-                para Windows
-                e Android.</p>
+            <p class="modalVideoDescricao" id="modalVideoDescricao">Vídeo narrado, com trilha e efeitos sonoros; as
+                legendas em português podem ser ligadas nos controles do vídeo. Mostra o SICAPDA na prática: a catraca
+                que registra cada entrada, a previsão de pessoas, refeições e quilos, a balança que pesa as sobras e
+                avisa por e-mail quando o desperdício passa da meta, o assistente com inteligência artificial, os
+                relatórios para o Excel, a verificação em duas etapas e o aplicativo para Android, Windows e navegador.
+                No fim, a equipe da Fluxe. Voz da narração gerada com ElevenLabs.</p>
 
             <!-- No computador fica ao lado do vídeo; no celular, embaixo (veja css/videoSys.css) -->
             <div class="modalVideoLateral">
                 <div class="modalVideoLateralInterno">
                     <p class="modalVideoLateralTitulo" aria-hidden="true">Capítulos</p>
                     <nav class="videoCapitulos" aria-label="Capítulos do vídeo">
-                        <button class="videoCapitulo" type="button" data-tempo="2.5">Entrar <small>0:02</small></button>
-                        <button class="videoCapitulo" type="button" data-tempo="5.4">Painel <small>0:05</small></button>
-                        <button class="videoCapitulo" type="button" data-tempo="9.7">Análise mensal
-                            <small>0:09</small></button>
-                        <button class="videoCapitulo" type="button" data-tempo="12.1">Pessoas
-                            <small>0:12</small></button>
-                        <button class="videoCapitulo" type="button" data-tempo="14.5">Assistente Virtual
-                            <small>0:14</small></button>
-                        <button class="videoCapitulo" type="button" data-tempo="19.1">Relatórios
-                            <small>0:19</small></button>
-                        <button class="videoCapitulo" type="button" data-tempo="22.1">Configurações
-                            <small>0:22</small></button>
-                        <button class="videoCapitulo" type="button" data-tempo="25.7">Aplicativo
-                            <small>0:25</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="0">O problema
+                            <small>0:00</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="14.2">A Fluxe <small>0:14</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="21">O SICAPDA
+                            <small>0:21</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="34.75">Controle de acesso
+                            <small>0:34</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="48">Previsão de demanda
+                            <small>0:48</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="63">Balança e desperdício
+                            <small>1:03</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="74.2">Assistente com IA
+                            <small>1:14</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="85.15">Relatórios e segurança
+                            <small>1:25</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="94.3">Aplicativo
+                            <small>1:34</small></button>
+                        <button class="videoCapitulo" type="button" data-tempo="103.4">A equipe
+                            <small>1:43</small></button>
                     </nav>
 
                     <div class="modalVideoRodape">

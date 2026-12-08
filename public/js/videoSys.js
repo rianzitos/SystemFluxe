@@ -4,7 +4,7 @@
    • O vídeo só é baixado quando o modal abre (preload="none"); ao passar o mouse ou focar no botão
      ele já começa a baixar, para abrir mais rápido.
    • Capítulos: botões que pulam para cada parte do vídeo e acompanham o tempo atual.
-   • Som: o vídeo tem trilha e efeitos sonoros e toca COM som ao abrir (a pessoa acabou de clicar para vê-lo).
+   • Som: o vídeo tem narração, trilha e efeitos sonoros e toca COM som ao abrir (a pessoa acabou de clicar para vê-lo).
      Se o navegador bloquear, toca mudo e os controles ligam o som. Quem silenciar pelos controles não é
      "surpreendida" de novo ao reabrir. Ao sair da aba, o vídeo pausa.
    Fica num arquivo separado (como o temaSys.js) para funcionar mesmo se algum CDN (GSAP/Lenis) falhar.
